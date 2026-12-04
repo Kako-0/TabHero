@@ -6,7 +6,7 @@ Transformar o áudio sem atraso em eventos de nota (`AnalyzerMsg`) com tempo em 
 **Orçamento de tempo:** a nota precisa estar no jogo até `t + DELAY_S − VISIBLE_LEAD_S` = `t + 0,25s`. O analisador usa até `0,2s` (lookahead) + processamento.
 
 ## Fora de escopo
-BPM/snap, acordes, dificuldades, ML.
+Snap à grade, acordes, dificuldades, ML. O BPM e o filtro de notas fracas fora do tempo estão na spec [10](10-tempo.md).
 
 ## Estrutura
 
@@ -20,6 +20,9 @@ src/analysis/            # puro: sem DOM, sem Web Audio; roda no worklet e em No
   lanes.ts               # centroide relativo → pista
   sustain.ts             # máquina de estado do sustain
   postprocess.ts         # gaps, densidade, blank após reset
+  tempo.ts               # BPM, fase e grade (spec 10)
+  melody.ts              # altura predominante e pista pelo contorno (spec 11)
+  repetition.ts          # trecho repetido → mesmas pistas (spec 11)
   streamAnalyzer.ts      # orquestra tudo
 src/worklet/analyzer.worklet.ts   # AudioWorkletProcessor que chama o streamAnalyzer
 ```
@@ -32,6 +35,8 @@ export interface StreamAnalyzer {
   push(block: Float32Array, t0: number): AnalyzerMsg[];
   /** Descarta o estado; devolve `sustain-end` (se havia sustain ativo) e `reset-ack`. */
   reset(at: number): AnalyzerMsg[];
+  /** Tempo estimado (spec 10), ou null enquanto não há material suficiente. */
+  readonly tempo: TempoEstimate | null;
 }
 export function createStreamAnalyzer(inputSampleRate: number, cfg: AnalyzerConfig = CONFIG): StreamAnalyzer;
 ```
@@ -72,6 +77,8 @@ O sinal chega já multiplicado por `video.volume` (spec 01, SPIKE 2), e o `log(1
 - `strength = (flux − thr) / thr`.
 
 ### 4. Pista (centroide relativo)
+> **Desde a spec [11](11-pistas-musicais.md):** esta regra vale só para notas **percussivas**. Notas tonais seguem o contorno melódico, e trechos repetidos reaproveitam a ocorrência anterior. O histórico do centroide recebe só as percussivas.
+
 - `c` = mediana do centroide nos ~50ms após o onset (5 quadros).
 - Histórico: os centroides dos onsets nos últimos `LANE_WINDOW_S`.
 - Com ≥ 12 onsets no histórico: `lane` = quartil de `log(c)` dentro do histórico (Q1 → 0 … Q4 → 3).
@@ -80,6 +87,8 @@ O sinal chega já multiplicado por `video.volume` (spec 01, SPIKE 2), e o `log(1
 - **Anti-jackhammer:** se as 3 últimas notas estão na mesma pista e o centroide mudou menos de 5%, mantém a pista (permitido). Não há regra de mudança forçada.
 
 ### 5. Pós-processamento (causal)
+Antes destas regras, a **grade** (spec 10) descarta onsets fracos fora das semicolcheias quando há tempo com confiança.
+
 Uma nota candidata é **descartada** se:
 - ocorre < `BLANK_AFTER_RESET_S` após o início ou após `reset`;
 - já existe nota na mesma pista a < `LANE_MIN_GAP_S`; nesse caso, se a nova é mais forte, a nova vai para a pista adjacente mais próxima em centroide, se livre, senão é descartada;

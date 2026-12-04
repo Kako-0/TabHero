@@ -35,6 +35,34 @@ export const CONFIG = {
   SUSTAIN_MIN_CLARITY: 0.6,
   SUSTAIN_EXTEND_INTERVAL_S: 0.05,
 
+  // Tempo (spec 10): BPM e fase por autocorrelação do flux; grade filtra notas fracas fora do tempo.
+  TEMPO_WINDOW_S: 8,
+  TEMPO_MIN_S: 3, // material mínimo desde o início/reset para estimar
+  TEMPO_UPDATE_S: 0.5,
+  TEMPO_MIN_BPM: 60,
+  TEMPO_MAX_BPM: 200,
+  TEMPO_PRIOR_BPM: 120, // prior log-gaussiano contra erro de oitava
+  TEMPO_PRIOR_OCTAVES: 1,
+  TEMPO_SWITCH_UPDATES: 3, // histerese: recálculos seguidos para trocar de BPM
+  TEMPO_MIN_CONFIDENCE: 0.3, // abaixo disso a grade não filtra nada
+  TEMPO_SUBDIVISIONS: 4, // semicolcheias
+  TEMPO_GRID_TOL_S: 0.035, // nota a mais que isso da grade é "fora do tempo"
+  TEMPO_WEAK_RATIO: 0.25, // fraca = strength < isso · quartil superior dos últimos 16 onsets
+
+  // Pistas musicais (spec 11): tonal → contorno melódico; percussiva → centroide; repetição → mesmas pistas.
+  MELODY_TONALITY_MIN: 4, // saliência harmônica pico/média: ruído/click/chimbal ≈ 2–3, notas ≥ 6
+  MELODY_WINDOW_S: 8, // histórico de alturas dos quartis
+  MELODY_MAX_GAP_S: 2, // nota tonal anterior mais antiga que isso não define o contorno
+  MELODY_SAME_SEMITONES: 0.6, // abaixo disso, "a mesma nota" (mesma pista)
+  REPEAT_MAX_BARS: 8,
+  REPEAT_BEATS_PER_BAR: 4,
+  REPEAT_CONTEXT_BEATS: 2,
+  REPEAT_MIN_CONTEXT: 3,
+  REPEAT_MIN_SIMILARITY: 0.75,
+  REPEAT_TOL_S: 0.035,
+  REPEAT_SAME_CENTROID_RATIO: 1.5,
+  REPEAT_MEMORY_S: 40,
+
   LANES: 4,
   KEYS: ["KeyD", "KeyF", "KeyJ", "KeyK"] as const,
   WINDOW_PERFECT_S: 0.045,

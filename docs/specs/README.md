@@ -16,6 +16,8 @@ Specs por módulo do MVP. A visão de arquitetura e as decisões (com motivos) e
 | 07 | [UI e renderização](07-ui-render.md) | `src/content/game/render.ts`, `src/content/ui/` | M2, M4 |
 | 08 | [Suíte de qualidade](08-quality-suite.md) | `quality/` | M1 |
 | 09 | [Esqueleto do projeto](09-esqueleto-projeto.md) | raiz, build, CI | **Setup** (antes do M0) |
+| 10 | [Tempo e grade](10-tempo.md) | `src/analysis/tempo.ts` | pós-M1 (qualidade das notas) |
+| 11 | [Pistas musicais](11-pistas-musicais.md) | `src/analysis/melody.ts`, `src/analysis/repetition.ts` | pós-M1 (qualidade das notas) |
 
 ## Milestones
 
