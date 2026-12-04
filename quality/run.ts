@@ -8,11 +8,14 @@ import { fileURLToPath } from "node:url";
 import {
   addComparison,
   emptyComparison,
+  evaluateRepetition,
   evaluateStability,
   PERTURBATIONS,
   rates,
+  REPETITION_GOAL,
   STABILITY_GOALS,
   type Comparison,
+  type TrackRepetition,
   type TrackStability,
 } from "./stability";
 import { loadWavMono } from "./wav";
@@ -36,12 +39,13 @@ if (tracks.length === 0) {
   process.exit(0);
 }
 
-const results: { id: string; r: TrackStability }[] = [];
+const results: { id: string; r: TrackStability; rep: TrackRepetition | null }[] = [];
 for (const t of tracks) {
   const t0 = performance.now();
   const { signal, sr } = loadWavMono(t.path);
   const r = evaluateStability(signal, sr);
-  results.push({ id: t.id, r });
+  const rep = evaluateRepetition(signal, sr);
+  results.push({ id: t.id, r, rep });
   const s = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(`[TabHero] quality: ${t.id} (${r.dur.toFixed(0)}s, ${r.refNotes} notas) em ${s}s`);
 }
@@ -89,14 +93,51 @@ for (const { id, r } of results) {
   lines.push("", `### ${id}`, "", ...header);
   for (const p of PERTURBATIONS) lines.push(row(p.id, r.byPerturbation[p.id]!));
 }
+
+// Repetição (spec 11): o mesmo trecho, emendado de novo, deve sair nas mesmas pistas.
+const repHeader = [
+  "| Faixa | Trecho | Notas | F1 notas | Mesma pista (com memória) | Mesma pista (sem memória) |",
+  "| :--- | :--- | ---: | ---: | ---: | ---: |",
+];
+const repWith = emptyComparison();
+const repWithout = emptyComparison();
+const repRows: string[] = [];
+for (const { id, rep } of results) {
+  if (!rep) continue;
+  addComparison(repWith, rep.withMemory);
+  addComparison(repWithout, rep.withoutMemory);
+  const a = rates(rep.withMemory);
+  const b = rates(rep.withoutMemory);
+  const span = `${rep.from.toFixed(0)}–${rep.to.toFixed(0)}s`;
+  repRows.push(
+    `| ${id} | ${span} | ${rep.withMemory.ref} | ${pct(a.f1)} | ${pct(a.lane)} | ${pct(b.lane)} |`,
+  );
+}
+const ra = rates(repWith);
+const rb = rates(repWithout);
+lines.push(
+  "",
+  "## Repetição (spec 11)",
+  "",
+  `Toca a faixa até o fim de um trecho de 20s do meio e emenda o trecho de novo; compara as duas passadas. Meta: mesma pista ≥ ${pct(REPETITION_GOAL.lane)} (agregado, com memória).`,
+  "",
+  ...repHeader,
+  `| **agregado** | | ${repWith.ref} | ${pct(ra.f1)} | ${pct(ra.lane)} | ${pct(rb.lane)} |`,
+  ...repRows,
+);
+if (repWith.matched > 0 && ra.lane < REPETITION_GOAL.lane)
+  failures.push(`repetição: mesma pista ${pct(ra.lane)}`);
 lines.push("");
 
 writeFileSync(reportPath, lines.join("\n"));
 console.log(["", ...header, ...aggregate].join("\n"));
+console.log(
+  `[TabHero] quality: repetição: mesma pista ${pct(ra.lane)} com memória, ${pct(rb.lane)} sem (F1 ${pct(ra.f1)})`,
+);
 console.log(`[TabHero] quality: relatório em ${reportPath}`);
 
 if (failures.length > 0) {
-  console.log(`[TabHero] quality: metas de estabilidade violadas:\n  ${failures.join("\n  ")}`);
+  console.log(`[TabHero] quality: metas violadas:\n  ${failures.join("\n  ")}`);
   // Só o dataset (CI) falha; arquivos avulsos são exploração.
   if (fromDataset) process.exit(1);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareRuns, matchByTime, play, rates } from "../quality/stability";
+import { compareRuns, evaluateRepetition, matchByTime, play, rates } from "../quality/stability";
 
 const SR = 48000;
 
@@ -77,5 +77,32 @@ describe("play", () => {
     expect(after.every((n) => n.t >= 2.5)).toBe(true);
     expect(after.length).toBeGreaterThan(0);
     for (const n of after) expect(gridErr(n.t)).toBeLessThan(0.02);
+  });
+});
+
+describe("evaluateRepetition (spec 11)", () => {
+  it("riff tonal repetido: a 2ª passada sai nas mesmas pistas", () => {
+    const riff = [60, 62, 64, 67, 64, 62, 60, 55];
+    const x = new Float32Array(Math.round(32 * SR));
+    for (let k = 0; 0.5 + k * 0.25 < 31.5; k++) {
+      const f = 440 * 2 ** ((riff[k % 8]! - 69) / 12);
+      const i0 = Math.round((0.5 + k * 0.25) * SR);
+      const n = Math.round(0.22 * SR);
+      for (let j = 0; j < n; j++) {
+        const t = j / SR;
+        const env = Math.min(1, t / 0.003) * Math.min(1, (n - j) / (0.02 * SR));
+        let s = 0;
+        for (let h = 1; h <= 6; h++) s += Math.sin(2 * Math.PI * h * f * t) / h;
+        x[i0 + j]! += 0.25 * env * s;
+      }
+    }
+    const r = evaluateRepetition(x, SR)!;
+    expect(r.withMemory.ref).toBeGreaterThan(40);
+    expect(rates(r.withMemory).f1).toBeGreaterThan(0.95);
+    expect(rates(r.withMemory).lane).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it("faixa curta demais: null", () => {
+    expect(evaluateRepetition(new Float32Array(10 * SR), SR)).toBeNull();
   });
 });

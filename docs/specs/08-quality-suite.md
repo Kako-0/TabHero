@@ -81,11 +81,21 @@ Mede se o mesmo som cai na mesma tecla, o mínimo para a pista "seguir a música
 | **Entropia de pista por rótulo** | Para cada rótulo com ≥ 10 onsets casados, entropia (bits) da distribuição de pistas das notas casadas a ele; média ponderada pelo número de notas | ≤ 1,0 bit (4 pistas uniformes = 2,0 bits) |
 | **Pista dominante por rótulo** | Fração das notas do rótulo na pista mais frequente dele | Informativo |
 
-Limite conhecido: mede consistência de timbre, não contorno melódico (subir de nota → pista à direita). Contorno exige anotação de altura (ou MIDI alinhado) e fica para depois do MVP.
+Limite conhecido: mede consistência de timbre, não contorno melódico (subir de nota → pista à direita). Desde a spec 11, notas tonais seguem o contorno. Por isso, para rótulos tonais (`voz`, `guitarra`, `piano`, `synth`), uma entropia alta é esperada e não indica erro; a meta vale para os rótulos percussivos. Contorno em música real exige anotação de altura (ou MIDI alinhado).
+
+### Repetição (`stability.ts`, spec 11)
+Mede "o refrão 2 sai igual ao refrão 1" sem anotação. Toca a faixa até o fim de um trecho de 20s do meio (ou a metade, se curta) e **emenda o mesmo trecho de novo**, sem seek. As notas da 2ª passada são comparadas com as da 1ª no mesmo tempo da música, a partir de 4s depois da emenda (aquecimento do contexto).
+
+| Métrica | Definição | Meta (inicial) |
+| :--- | :--- | :--- |
+| **Mesma pista (com memória)** | Fração dos pares casados (±30ms) com a mesma pista | ≥ 0,90 agregado |
+| **Mesma pista (sem memória)** | Idem com `REPEAT_MIN_SIMILARITY = Infinity` | Informativo |
+
+**Primeira leitura** (faixa sintética de 38s, A A A A B B A A C C A A B B A A A A, com melodia, bumbo e chimbal): 94,1% com memória, 100% sem. A emenda fica a 10 compassos, além de `REPEAT_MAX_BARS`, então a 2ª passada não reaproveita a 1ª; ver Riscos da spec 11.
 
 ## Execução
 - `yarn quality` → roda todas as faixas, gera `report.md` (tabela por faixa + agregados + diff contra a baseline).
-- `yarn quality a.wav b.wav` → roda arquivos avulsos (fora do dataset); gera o `report.md`, mas nunca falha. Hoje só a estabilidade. O WAV pode ser PCM inteiro ou float, mono ou estéreo (downmix por média, como o worklet).
+- `yarn quality a.wav b.wav` → roda arquivos avulsos (fora do dataset); gera o `report.md`, mas nunca falha. Hoje: estabilidade e repetição. O WAV pode ser PCM inteiro ou float, mono ou estéreo (downmix por média, como o worklet).
 - `yarn quality --update-baseline` → regrava `baseline.json` (só em PR que justifica a mudança).
 - `yarn quality --sweep K=1.0:2.0:0.25` → varredura de parâmetros (para calibrar o analisador).
 - **CI:** falha se o F1 agregado cair mais de 0,02 em relação à baseline, ou se alguma meta das tabelas (inclusive estabilidade e coerência de pista) for violada no agregado.
@@ -106,6 +116,8 @@ Os resultados do playtest guiam os ajustes, que são validados de novo pelas mé
 - [ ] `yarn quality` roda em < 2 min localmente.
 - [ ] Baseline inicial commitada no M1 com as metas da tabela atendidas (ou desvios justificados aqui).
 - [x] Estabilidade implementada (`stability.ts`, `run.ts`) e testada (`tests/stability.test.ts`).
+- [x] Repetição implementada (`evaluateRepetition`) e testada.
+- [x] Leitura de WAV PCM inteiro corrigida: o `sampleRate` era lido do `fmt` antigo, que o `toBitDepth("32f")` zera. Todo WAV de 16/24 bits saía com duração infinita e 0 notas.
 - [ ] Estabilidade medida no dataset, com as metas atendidas.
 - [ ] ≥ 4 faixas com rótulos; coerência de pista implementada e medida.
 - [ ] Métricas contra anotação (F1 de onset, erro, densidade, distribuição, sustain, latência) implementadas no `run.ts`.

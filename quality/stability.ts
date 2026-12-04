@@ -286,3 +286,57 @@ export function evaluateStability(
   }
   return { dur, refNotes: ref.length, byPerturbation };
 }
+
+/** Meta inicial (spec 11): o mesmo trecho, tocado de novo, sai nas mesmas pistas. */
+export const REPETITION_GOAL = { lane: 0.9 } as const;
+
+export interface TrackRepetition {
+  /** Trecho repetido [from, to) no tempo da música (s). */
+  from: number;
+  to: number;
+  /** Com a memória de repetição (spec 11). */
+  withMemory: Comparison;
+  /** Sem ela (`REPEAT_MIN_SIMILARITY = Infinity`): só os quartis de pista. */
+  withoutMemory: Comparison;
+}
+
+/** Aquecimento depois da emenda: contexto da memória + algumas batidas (s). */
+const REPEAT_WARMUP_S = 4;
+
+/**
+ * Consistência na repetição (spec 11): toca a faixa até `to` e emenda de novo o trecho
+ * [from, to), sem seek. As notas da 2ª passada são comparadas com as da 1ª, no mesmo
+ * tempo da música. Mede "o refrão 2 sai igual ao refrão 1" sem anotação.
+ */
+export function evaluateRepetition(
+  signal: Float32Array,
+  sr: number,
+  cfg: AnalyzerConfig = CONFIG,
+): TrackRepetition | null {
+  const dur = signal.length / sr;
+  // Trecho de 20s no meio da faixa (ou a metade final, se curta).
+  const len = Math.min(20, dur / 2);
+  if (len < REPEAT_WARMUP_S + 4) return null;
+  const from = Math.max(0, dur / 2 - len / 2);
+  const to = from + len;
+  const i0 = Math.round(from * sr);
+  const i1 = Math.round(to * sr);
+  const spliced = new Float32Array(i1 + (i1 - i0));
+  spliced.set(signal.subarray(0, i1));
+  spliced.set(signal.subarray(i0, i1), i1);
+  const shift = (i1 - i0) / sr;
+
+  const run = (c: AnalyzerConfig) => {
+    const notes = play(spliced, sr, { segments: [{ from: 0, to: spliced.length / sr }], cfg: c });
+    const first = notes.filter((n) => n.t < to);
+    const second = notes.filter((n) => n.t >= to).map((n) => ({ ...n, t: n.t - shift }));
+    const win = { from: from + REPEAT_WARMUP_S, to: to - 1, lateFrom: from + REPEAT_WARMUP_S };
+    return compareRuns(first, second, win);
+  };
+  return {
+    from,
+    to,
+    withMemory: run(cfg),
+    withoutMemory: run({ ...cfg, REPEAT_MIN_SIMILARITY: Infinity }),
+  };
+}
