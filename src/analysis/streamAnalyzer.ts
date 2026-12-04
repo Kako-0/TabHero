@@ -4,6 +4,7 @@ import type { AnalyzerMsg, Lane } from "@/shared/types";
 import { AutoGain } from "./autoGain";
 import { PitchTracker, rms, SpectralFeatures } from "./features";
 import { LaneAssigner } from "./lanes";
+import { LoudnessGate } from "./loudnessGate";
 import { OnsetDetector } from "./onset";
 import { NoteFilter } from "./postprocess";
 import { LinearResampler } from "./resampler";
@@ -49,6 +50,8 @@ class Analyzer implements StreamAnalyzer {
   private readonly pitch: PitchTracker;
   private readonly onsets: OnsetDetector;
   private readonly lanes: LaneAssigner;
+  /** Não é zerado no `reset` (como o AGC: o volume não muda com o seek). */
+  private readonly loudness: LoudnessGate;
   private readonly filter: NoteFilter;
   private readonly sustain: SustainTracker;
 
@@ -60,6 +63,8 @@ class Analyzer implements StreamAnalyzer {
   private readonly mag: Float64Array;
   private readonly centroids = new Float64Array(FEATURE_RING);
   private readonly rmsByFrame = new Float64Array(FEATURE_RING);
+  /** rms do quadro antes do AGC (o nível real da música). */
+  private readonly levelByFrame = new Float64Array(FEATURE_RING);
   private readonly cScratch = new Float64Array(POST_ONSET_FRAMES);
 
   /** procTime da amostra 0 do fluxo atual; null = fluxo ainda não começou. */
@@ -105,6 +110,12 @@ class Analyzer implements StreamAnalyzer {
       minGapFrames: Math.round(cfg.ONSET_MIN_GAP_S / this.hopS),
     });
     this.lanes = new LaneAssigner(cfg.LANE_WINDOW_S);
+    this.loudness = new LoudnessGate({
+      gateDb: cfg.LOUDNESS_GATE_DB,
+      releaseDbPerS: cfg.LOUDNESS_RELEASE_DB_S,
+      silentReleaseDbPerS: cfg.LOUDNESS_SILENT_RELEASE_DB_S,
+      frameS: this.hopS,
+    });
     this.filter = new NoteFilter({
       blankAfterResetS: cfg.BLANK_AFTER_RESET_S,
       laneMinGapS: cfg.LANE_MIN_GAP_S,
@@ -189,7 +200,12 @@ class Analyzer implements StreamAnalyzer {
     this.ring.read(k * this.hop, this.frame);
     this.stft.magnitude(this.frame, this.mag);
     this.centroids[k & FEATURE_MASK] = this.spectral.centroid(this.mag);
-    this.rmsByFrame[k & FEATURE_MASK] = rms(this.frame);
+    const r = rms(this.frame);
+    this.rmsByFrame[k & FEATURE_MASK] = r;
+    // O ganho muda devagar (τ de segundos): o do último bloco vale para o quadro inteiro.
+    const level = r / this.agc.gain;
+    this.levelByFrame[k & FEATURE_MASK] = level;
+    this.loudness.push(level);
     const flux = this.spectral.flux(this.mag);
 
     const d = this.onsets.push(flux);
@@ -223,10 +239,14 @@ class Analyzer implements StreamAnalyzer {
 
     const c = this.cScratch;
     let peak = 0;
+    let level = 0;
     for (let j = 0; j < POST_ONSET_FRAMES; j++) {
       c[j] = this.centroids[(i + j) & FEATURE_MASK]!;
       peak = Math.max(peak, this.rmsByFrame[(i + j) & FEATURE_MASK]!);
+      level = Math.max(level, this.levelByFrame[(i + j) & FEATURE_MASK]!);
     }
+    // Gate de nível: muito abaixo da música (fim do vídeo, ruído de fundo) não é nota.
+    if (!this.loudness.passes(level)) return;
     c.sort();
     const centroid = c[POST_ONSET_FRAMES >> 1]!;
 

@@ -67,6 +67,7 @@ O sinal chega já multiplicado por `video.volume` (spec 01, SPIKE 2), e o `log(1
 - Threshold adaptativo: `thr = mediana(janela) + K·MAD(janela) + δ`, janela de **1s passado + o lookahead (13 quadros)**. Iniciais: `K = ONSET_K = 1,5`, `δ = ONSET_DELTA_RATIO·max_móvel = 0,1·max_móvel` (com 0,02, ruído branco constante gerava ~18 notas em 10s; com 0,05, ~5). Calibrados na suíte (08).
 - Pico = máximo local (±3 quadros) acima de `thr`, a ≥ `ONSET_MIN_GAP_S` do onset anterior.
 - **Gate de energia:** o fim de uma nota também gera flux positivo (o truncamento dentro da janela espalha energia por muitos bins, e o `log` amplifica bins quase vazios). O onset só vale se `rms(quadro i+4) ≥ ONSET_ENERGY_GATE·rms(quadro i−4)` (janelas inteiras depois/antes do pico; gate inicial 0,8).
+- **Gate de nível (`loudnessGate.ts`):** o AGC leva qualquer ruído de fundo ao nível de uma música e o threshold é todo relativo, então sem este gate o fim da música (ruído do codec, reverb, plateia) virava nota (~8 notas em 22s de ruído, em qualquer nível acima de −100 dBFS). O nível de cada quadro é medido **antes** do AGC (`rms / ganho`), e a referência é o pico desses níveis, com ataque instantâneo e queda de `LOUDNESS_RELEASE_DB_S` (2 dB/s) enquanto há música. No silêncio, a queda é de `LOUDNESS_SILENT_RELEASE_DB_S` (0,5 dB/s), só para recuperar de uma queda grande de volume: baixar o volume em −46 dB faz as notas sumirem por ~22s. O onset só vale se o maior nível dos 5 quadros a partir do pico for ≥ referência − `LOUDNESS_GATE_DB` (35 dB). Como o volume do vídeo escala os dois lados, o gate não depende dele. A referência não é zerada em `reset`.
 - O tempo do onset é o `procTime` do pico (quadro de pico + interpolação parabólica sub-quadro) − `ANALYZER_OFFSET_S`. Medido nos sintéticos: o pico do flux sai −17,5ms antes nos clicks e −13,7ms antes nos tons com ataque (a janela "vê" o ataque pela borda). Valor inicial `−0,016`; a suíte refina com música.
 - `strength = (flux − thr) / thr`.
 
@@ -116,6 +117,8 @@ Limpa buffers, histórico de pistas e sustain ativo (emite `sustain-end` para el
 | Clicks | Clicks a 120 BPM por 10s | 1 nota por click após o blank, erro ≤ 12ms |
 | Silêncio | 10s de zeros | 0 notas |
 | Ruído branco constante | 10s | ≤ 2 notas |
+| Fim da música | 8s de tons, depois ruído a −55/−70/−90 dBFS | 0 notas depois do fim |
+| Volume no meio | Queda de −30 dB / −46 dB aos 8s | −30 dB: as mesmas notas que sem gate; −46 dB: notas voltam |
 | Escada de tons | 8 tons ascendentes, 500ms cada, com ataque | Pistas não decrescentes depois de 12 onsets |
 | Sustain | Tom de 440 Hz por 1,5s com ataque | 1 nota + `sustain-end` em ≈ 1,5s (± 60ms) |
 | Notas repetidas | 4 ataques do mesmo tom, 250ms cada | 4 notas (não um sustain), diferente do LiveHero |

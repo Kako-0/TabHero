@@ -241,4 +241,47 @@ describe("streamAnalyzer (sintéticos, spec 04)", () => {
     const quiet = x.map((v) => v * 0.05);
     expect(summary(notes(run(quiet)))).toEqual(summary(notes(run(x))));
   });
+
+  /** Música (tons com ataque a 4/s) até `musicS`, depois ruído branco em `tailDb` dBFS. */
+  function musicThenNoise(musicS: number, totalS: number, tailDb: number, gain = 1): Float32Array {
+    const freqs = [220, 330, 660, 1300];
+    const x = new Float32Array(totalS * SR);
+    for (let k = 0; k * 0.25 < musicS - 0.25; k++) tone(x, k * 0.25, 0.22, freqs[k % 4]!);
+    const r = rng(7);
+    const amp = Math.pow(10, tailDb / 20);
+    for (let i = Math.round(musicS * SR); i < x.length; i++) x[i] = amp * (r() * 2 - 1);
+    return x.map((v) => v * gain);
+  }
+
+  it.each([-55, -70, -90])("fim da música com ruído a %i dBFS: 0 notas depois do fim", (db) => {
+    const ns = notes(run(musicThenNoise(8, 30, db)));
+    expect(ns.filter((n) => n.t < 8).length).toBeGreaterThan(15);
+    expect(ns.filter((n) => n.t >= 8)).toEqual([]);
+  });
+
+  it("gate de nível não depende do volume do vídeo", () => {
+    const loud = notes(run(musicThenNoise(8, 20, -70)));
+    const quiet = notes(run(musicThenNoise(8, 20, -70, 0.01)));
+    expect(summary(quiet)).toEqual(summary(loud));
+  });
+
+  /** Tons a 4/s por `totalS`; a partir de 8s, o sinal é multiplicado por `drop`. */
+  function volumeDrop(totalS: number, drop: number, analyzer?: StreamAnalyzer): Note[] {
+    const freqs = [220, 330, 660, 1300];
+    const x = new Float32Array(totalS * SR);
+    for (let k = 0; k * 0.25 < totalS - 0.25; k++) tone(x, k * 0.25, 0.22, freqs[k % 4]!);
+    for (let i = 8 * SR; i < x.length; i++) x[i]! *= drop;
+    return notes(run(x, { analyzer }));
+  }
+
+  it("baixar o volume no meio (−30 dB): o gate de nível não descarta nenhuma nota", () => {
+    const drop = Math.pow(10, -30 / 20);
+    const noGate = createStreamAnalyzer(SR, { ...CONFIG, LOUDNESS_GATE_DB: Infinity });
+    expect(summary(volumeDrop(14, drop))).toEqual(summary(volumeDrop(14, drop, noGate)));
+  });
+
+  it("baixar o volume no meio (−46 dB): as notas voltam quando a referência alcança", () => {
+    const ns = volumeDrop(40, 0.005);
+    expect(ns.filter((n) => n.t > 34).length).toBeGreaterThan(10);
+  });
 });

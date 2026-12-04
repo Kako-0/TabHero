@@ -21,6 +21,9 @@ export const CONFIG = {
   ONSET_DELTA_RATIO: 0.1, // δ = ONSET_DELTA_RATIO · máximo móvel
   ONSET_MIN_GAP_S: 0.06,
   ONSET_ENERGY_GATE: 0.8, // onset exige rms(depois) ≥ gate·rms(antes): descarta fins de nota
+  LOUDNESS_GATE_DB: 35, // nota exige nível (antes do AGC) ≥ nível da música − isso: o fim da música não vira nota
+  LOUDNESS_RELEASE_DB_S: 2, // queda da referência de nível enquanto há música
+  LOUDNESS_SILENT_RELEASE_DB_S: 0.5, // queda no silêncio (recupera de uma queda grande de volume)
   ANALYZER_OFFSET_S: -0.016, // t da nota = procTime do pico − offset (sintéticos: −17ms clicks, −14ms tons; refinar na suíte 08)
   LANE_MIN_GAP_S: 0.1,
   MAX_NOTES_PER_S: 8,
