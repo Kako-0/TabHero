@@ -1,5 +1,7 @@
 # TabHero — Arquitetura e Stack
 
+> Registro das decisões iniciais do projeto e dos seus motivos. O comportamento atual de cada módulo está nas [especificações](specs/README.md), que prevalecem em caso de divergência.
+
 Extensão de navegador (Chrome, Manifest V3) que transforma o áudio de um vídeo do YouTube em um jogo de ritmo de 4 pistas, **gerado ao vivo**, renderizado como overlay sobre o player.
 
 > **Nome:** "Guitar Hero" é marca registrada da Activision e não pode aparecer no nome, ícone ou listagem da Chrome Web Store. O nome público é **TabHero**.
@@ -178,9 +180,9 @@ Todos os tempos estão em `ctx.currentTime`, ainda **sem** o atraso; o jogo apli
 - Tecla de pause do jogo (`Espaço`; `Esc` também pausa fora da tela cheia, onde o navegador o reserva para sair do fullscreen), clique no overlay, ou os eventos `pause`/`waiting` do `<video>`:
   - `video.pause()` + `ctx.suspend()`: o relógio, o áudio atrasado (no meio do buffer) e o vídeo atrasado congelam juntos.
 - Retomar: `ctx.resume()` + `video.play()`. O conteúdo do buffer continua de onde parou; uma diferença de dezenas de ms entre os dois resumes é aceitável.
-- Atalhos de teclado do YouTube são interceptados enquanto o overlay está ativo. **Crítico:** `F` (tela cheia), `J` (−10s) e `K` (pause) do YouTube colidem com as teclas do jogo. Ver `docs/specs/06-youtube-integration.md`.
+- Atalhos de teclado do YouTube são interceptados enquanto o overlay está ativo. **Crítico:** `F` (tela cheia), `J` (−10s) e `K` (pause) do YouTube colidem com as teclas do jogo. Ver a [spec 06](specs/06-youtube-integration.md).
 
-> Especificação detalhada por módulo: [`docs/specs/`](docs/specs/README.md).
+> Especificação detalhada por módulo: [`specs/`](specs/README.md).
 
 ### Seek
 - Evento `seeking`:
@@ -219,7 +221,7 @@ Todos os tempos estão em `ctx.currentTime`, ainda **sem** o atraso; o jogo apli
 | Linguagem | TypeScript 6 (strict), Node 26, Yarn 1.22.22 |
 | UI (botão, HUD, menus, resultados) | React 19 em Shadow DOM, para isolar do CSS do YouTube |
 | Render do jogo | Canvas 2D nativo |
-| Build | Vite 8 + `@crxjs/vite-plugin` 3 (detalhes em `docs/specs/09-esqueleto-projeto.md`) |
+| Build | Vite 8 + `@crxjs/vite-plugin` 3 (detalhes na [spec 09](specs/09-esqueleto-projeto.md)) |
 | DSP | Meyda (MIT) para features, `pitchy` (MIT) para pitch, `fft.js` (MIT) se for preciso flux próprio |
 | Testes | Vitest (unidades + suíte de qualidade em Node) |
 

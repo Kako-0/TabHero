@@ -95,7 +95,9 @@ tabhero/
 │   ├── dataset/.gitkeep
 │   ├── run.ts                      # sem faixas → imprime "dataset vazio" e sai 0
 │   └── baseline.json               # {}
-└── docs/specs/                     # estas specs
+├── README.md                       # apresentação do projeto
+└── docs/                           # índice, arquitetura, guia de desenvolvimento, imagens
+    └── specs/                      # estas specs
 ```
 
 Os nomes de arquivo das specs 01–08 seguem esta árvore. Arquivos novos entram no mesmo diretório do módulo.

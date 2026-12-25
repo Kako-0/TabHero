@@ -1,6 +1,6 @@
 # TabHero — Especificações
 
-Specs por módulo do MVP. A visão de arquitetura e as decisões (com motivos) estão em [`../../arquitetura_e_stack_do_guitar_hero_para_udio_do_navegador.md`](../../arquitetura_e_stack_do_guitar_hero_para_udio_do_navegador.md). **Em caso de conflito, a spec do módulo prevalece** sobre o documento de arquitetura.
+Specs por módulo do MVP. A visão de arquitetura e as decisões (com motivos) estão em [Arquitetura e stack](../arquitetura.md). **Em caso de conflito, a spec do módulo prevalece** sobre o documento de arquitetura.
 
 ## Índice
 
