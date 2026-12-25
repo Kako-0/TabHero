@@ -133,12 +133,20 @@ function createPlayer(playerEl: HTMLElement, video: HTMLVideoElement): YouTubePl
     btn.className = `ytp-button ${BUTTON_CLASS}`;
     btn.title = STRINGS.playButtonTooltip;
     btn.setAttribute("aria-label", STRINGS.playButtonTooltip);
+    // Centraliza o ícone por conta própria: o player novo usa flex + pílulas e o
+    // antigo inline-block; sem isso o SVG desce/encolhe em relação aos vizinhos.
+    btn.style.cssText =
+      "display:inline-flex;align-items:center;justify-content:center;vertical-align:top;padding:0;";
     btn.innerHTML = PLAY_ICON_SVG;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       click();
     });
-    controls.prepend(btn);
+    // Entra no mesmo contêiner dos botões nativos (o player novo agrupa os
+    // controles em sub-divs com fundo de pílula), antes do primeiro deles.
+    const anchor = controls.querySelector<HTMLElement>(`.ytp-button:not(.${BUTTON_CLASS})`);
+    if (anchor?.parentElement) anchor.parentElement.insertBefore(btn, anchor);
+    else controls.prepend(btn);
   };
 
   // Anúncio: classe `ad-showing` no #movie_player.
@@ -288,7 +296,7 @@ export function installKeyboardShield(
 }
 
 // Ícone próprio: quatro barras (pistas) com uma nota.
-const PLAY_ICON_SVG = `<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true">
+const PLAY_ICON_SVG = `<svg viewBox="0 0 36 36" width="36" height="36" style="display:block;flex:none" aria-hidden="true">
   <g fill="#fff">
     <rect x="9" y="10" width="3" height="16" rx="1" opacity=".55"/>
     <rect x="14" y="10" width="3" height="16" rx="1" opacity=".55"/>
